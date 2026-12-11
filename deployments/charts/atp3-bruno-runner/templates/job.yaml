@@ -59,8 +59,6 @@ spec:
               value: "{{ .Values.ATP_STORAGE_BUCKET }}"
             - name: ENABLE_JIRA_INTEGRATION
               value: "{{ .Values.ENABLE_JIRA_INTEGRATION }}"
-            - name: MONITORING_ENABLED
-              value: "{{ .Values.MONITORING_ENABLED }}"
             - name: DEBUG_MODE
               value: "{{ .Values.DEBUG_MODE }}"
             - name: TEST_PARAMS
