@@ -78,6 +78,40 @@ try {
   }
   assert.ok(fs.existsSync(path.join(outDir, "executor.json")));
 
+  // Starts are spaced by runDuration (seconds, includes script waits), else by responseTime.
+  const convertTimings = (extra) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bruno-to-allure-timing-"));
+    try {
+      const report = path.join(dir, "report.json");
+      const requests = [100, 200, 300].map((responseTime, i) => (
+        { name: `r${i}`, path: `r${i}`, status: "pass", response: { status: 200, responseTime }, ...extra }
+      ));
+      fs.writeFileSync(report, JSON.stringify({ results: requests }));
+      const timingRun = spawnSync(process.execPath, [converter, report, dir, "timing"], { encoding: "utf8" });
+      assert.equal(timingRun.status, 0, `${timingRun.stdout}\n${timingRun.stderr}`);
+      return fs.readdirSync(dir)
+        .filter((f) => f.endsWith("-result.json"))
+        .map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const gaps = (timed) => timed.slice(1).map((r, i) => r.start - timed[i].start);
+
+  const waited = convertTimings({ runDuration: 5 });
+  const now = Date.now();
+  assert.ok(gaps(waited).every((gap) => gap >= 5000), `gaps: ${gaps(waited)}`);
+  assert.ok(waited.every((r) => r.stop <= now));
+  assert.deepEqual(waited.map((r) => r.stop - r.start), [100, 200, 300]);
+
+  const plain = convertTimings({});
+  assert.deepEqual(gaps(plain), [101, 201]);
+  assert.deepEqual(plain.map((r) => r.stop - r.start), [100, 200, 300]);
+
+  // The fixture has fractional runDuration values; Allure timestamps must stay whole milliseconds.
+  assert.ok(Object.values(results).every((r) => Number.isInteger(r.start) && Number.isInteger(r.stop)));
+
   console.log("Bruno V4 JSON-to-Allure conversion test passed");
 } finally {
   fs.rmSync(outDir, { recursive: true, force: true });
